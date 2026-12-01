@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VHS Concert Remaster</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #fffdf8; --ink: #1f1b16; --muted: #6b6257; --line: #ddd5c6;
+    --accent: #7a2e1d; --accent-ink: #fff; --ok: #2f6b3a; --warn: #8a5a00; --track: #e6dfd0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16130f; --panel: #201c17; --ink: #efe8db; --muted: #a39a8b; --line: #3a332a;
+            --accent: #d98a5f; --accent-ink: #1a1410; --ok: #7fc48c; --warn: #e0b45a; --track: #332d25; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font: 600 26px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 2px; letter-spacing: .2px; }
+  h2 { font: 600 13px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop.over, .drop:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .drop strong { display: block; font-size: 16px; margin-bottom: 4px; }
+  .drop small, .hint { color: var(--muted); font-size: 13px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; margin-top: 16px; align-items: end; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.c { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  select, input[type=number] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+  button { font: inherit; cursor: pointer; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 8px 14px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible, .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar { height: 10px; background: var(--track); border-radius: 6px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .err { color: #b3261e; white-space: pre-wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 14px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .transport { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 14px 0 4px; }
+  .time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 92px; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .strip { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--bg); }
+  .strip h3 { margin: 0 0 8px; font: 600 15px/1.2 Georgia, serif; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .strip .sm { display: flex; gap: 6px; }
+  .strip .sm button { padding: 3px 9px; font-size: 12px; font-weight: 700; }
+  .strip .sm button[aria-pressed=true].solo { background: #c79a1c; border-color: #c79a1c; color: #1a1410; }
+  .strip .sm button[aria-pressed=true].mute { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .ctl { display: grid; grid-template-columns: 62px 1fr 52px; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .ctl output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .globals .ctl { grid-template-columns: 92px 1fr 52px; }
+  .globals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 24px; margin-top: 14px; }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+  dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; }
+  .stale { color: var(--warn); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>VHS Concert Remaster</h1>
+  <p class="sub">Clean, separate, extend and re-stage archival piano and orchestra recordings. <span id="hw"></span></p>
+
+  <section class="panel" id="uploadPanel">
+    <h2>1 · Recording</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a recording">
+      <strong id="dropTitle">Drop a VHS capture here, or click to choose</strong>
+      <small>Audio (.wav .flac .mp3 …) or video (.mp4 .mkv .avi …) — the audio track is extracted with ffmpeg</small>
+      <input type="file" id="file" hidden accept="audio/*,video/*,.mkv,.avi,.flac,.wav,.mp4,.mov,.mpg,.m4a,.mka">
+    </div>
+    <div class="opts">
+      <label class="f">Preset<select id="preset"></select></label>
+      <label class="f">Hiss reduction limit (dB)<input type="number" id="denoiseDb" value="14" min="0" max="40" step="1"></label>
+      <label class="f">AudioSR steps per chunk<input type="number" id="srSteps" value="50" min="5" max="200" step="5"></label>
+      <label class="c"><input type="checkbox" id="superres" checked> AI super-resolution (slow)</label>
+      <label class="c"><input type="checkbox" id="denoise" checked> Tape hiss reduction</label>
+      <label class="c"><input type="checkbox" id="vocals"> Extract vocals / choir</label>
+      <button class="primary" id="start" disabled>Remaster</button>
+    </div>
+  </section>
+
+  <section class="panel" id="progressPanel" hidden>
+    <h2>2 · Processing</h2>
+    <div id="jobName"></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barWrap"><i id="bar"></i></div>
+    <div class="hint" id="status"></div>
+    <div class="err" id="error" hidden></div>
+  </section>
+
+  <section class="panel" id="mixPanel" hidden>
+    <h2>3 · Listen and mix</h2>
+    <div class="row">
+      <div class="seg" role="group" aria-label="A/B source">
+        <button data-src="original" aria-pressed="false">A · Original VHS</button>
+        <button data-src="master" aria-pressed="true">B · Remastered</button>
+        <button data-src="live" aria-pressed="false">Live mixer</button>
+      </div>
+      <label class="c"><input type="checkbox" id="match" checked> Match A to B loudness</label>
+      <span class="stale" id="stale" hidden>Mixer changed — render to update the master.</span>
+    </div>
+    <div class="transport">
+      <button id="play" class="primary" aria-label="Play">Play</button>
+      <input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="Position">
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+    <p class="hint">A and B play the exact files. The live mixer previews your settings in the browser (approximate widening, no bus compression); <em>Render master</em> applies them exactly.</p>
+
+    <div class="strips" id="strips"></div>
+    <div class="globals" id="globals"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="render">Render master</button>
+      <button id="zip">Download all (ZIP)</button>
+      <span class="hint" id="renderStatus"></span>
+    </div>
+  </section>
+
+  <section class="panel" id="reportPanel" hidden>
+    <h2>Report</h2>
+    <dl class="facts" id="facts"></dl>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtTime = s => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+const dbToGain = d => Math.pow(10, d / 20);
+let presets = {}, job = null, pollTimer = null, chosen = null;
+
+// ---------- setup / upload ----------
+fetch('/api/system').then(r => r.json()).then(sys => {
+  presets = sys.presets;
+  const hw = sys.hardware;
+  $('hw').textContent = `Running on ${hw.name}${hw.vram_gb ? ' (' + hw.vram_gb + ' GB)' : ''}${hw.ffmpeg ? '' : ' — ffmpeg missing: video uploads will fail'}.`;
+  for (const name of Object.keys(presets)) $('preset').add(new Option(name, name));
+});
+const drop = $('drop'), fileInput = $('file');
+function choose(file) { if (!file) return; chosen = file; $('dropTitle').textContent = `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`; $('start').disabled = false; }
+drop.addEventListener('click', () => fileInput.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+fileInput.addEventListener('change', () => choose(fileInput.files[0]));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => choose(e.dataTransfer.files[0]));
+
+$('start').addEventListener('click', async () => {
+  if (!chosen) return;
+  stopAll(); teardownMixer();
+  const form = new FormData();
+  form.append('file', chosen); form.append('preset', $('preset').value);
+  form.append('vocals', $('vocals').checked); form.append('superres', $('superres').checked);
+  form.append('denoise', $('denoise').checked); form.append('denoise_db', $('denoiseDb').value);
+  form.append('sr_steps', $('srSteps').value);
+  $('start').disabled = true; $('progressPanel').hidden = false; $('mixPanel').hidden = true; $('reportPanel').hidden = true;
+  $('error').hidden = true; $('jobName').textContent = chosen.name; setProgress(0, 'Uploading…');
+  try {
+    const res = await fetch('/api/jobs', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    job = data; poll();
+  } catch (err) { showError(err.message); $('start').disabled = false; }
+});
+
+function setProgress(fraction, message) {
+  $('bar').style.width = (fraction * 100).toFixed(1) + '%';
+  $('barWrap').setAttribute('aria-valuenow', Math.round(fraction * 100));
+  $('status').textContent = message;
+}
+function showError(message) { $('error').textContent = message; $('error').hidden = false; }
+
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const res = await fetch(`/api/jobs/${job.id}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    const firstDone = data.status === 'done' && (job.status !== 'done' || data.renders !== job.renders || !mixerBuilt);
+    const rendersChanged = data.renders !== job.renders;
+    job = data;
+    setProgress(data.progress, `${Math.round(data.progress * 100)}% — ${data.message}`);
+    if (data.error) showError(data.error);
+    if (data.status === 'error') { $('start').disabled = false; return; }
+    if (data.status === 'done') {
+      $('start').disabled = false; $('render').disabled = false; $('renderStatus').textContent = '';
+      if (firstDone) onReady(rendersChanged);
+      return;
+    }
+  } catch (err) { showError(err.message); }
+  pollTimer = setTimeout(poll, 700);
+}
+
+// ---------- player / mixer ----------
+let ctx = null, els = {}, strips = {}, hall = null, masterGain = null, mode = 'master', playing = false, mixerBuilt = false, irKey = '';
+let globals = {};
+
+function teardownMixer() {
+  for (const el of Object.values(els)) { el.pause(); el.removeAttribute('src'); el.load(); }
+  els = {}; strips = {}; mixerBuilt = false; $('strips').innerHTML = ''; $('globals').innerHTML = '';
+  if (ctx) { ctx.close(); ctx = null; }
+}
+function audioEl(key, url) {
+  const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous'; el.src = url; els[key] = el; return el;
+}
+function slider(parent, label, min, max, step, value, fmt, onInput) {
+  const wrap = document.createElement('label'); wrap.className = 'ctl';
+  const name = document.createElement('span'); name.textContent = label;
+  const input = document.createElement('input'); Object.assign(input, { type: 'range', min, max, step, value });
+  const out = document.createElement('output'); out.textContent = fmt(+value);
+  input.addEventListener('input', () => { out.textContent = fmt(+input.value); onInput(+input.value); markStale(); });
+  wrap.append(name, input, out); parent.append(wrap); return input;
+}
+function markStale() { $('stale').hidden = false; }
+
+function onReady(rendersChanged) {
+  $('mixPanel').hidden = false; $('reportPanel').hidden = false; $('stale').hidden = true;
+  renderReport();
+  if (!mixerBuilt) buildMixer();
+  else if (rendersChanged) reloadMaster();
+}
+
+function reloadMaster() {
+  const t = currentTime(), wasPlaying = playing;
+  stopAll();
+  els.master.src = `/api/jobs/${job.id}/audio/master?v=${job.renders}`;
+  els.master.addEventListener('loadedmetadata', () => { seekAll(t); if (wasPlaying) playAll(); }, { once: true });
+}
+
+function buildMixer() {
+  mixerBuilt = true;
+  const cfg = job.config, base = `/api/jobs/${job.id}/audio`;
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+  masterGain = ctx.createGain();
+  masterGain.gain.value = dbToGain(Math.min(job.report?.master?.gain_db ?? 0, 12));
+  masterGain.connect(ctx.destination);
+  const directSwitch = ctx.createGain(); directSwitch.connect(ctx.destination);   // A/B files, bypassing the mixer
+  const liveSwitch = ctx.createGain(); liveSwitch.connect(masterGain);
+  const sendBus = ctx.createGain();
+  const convolver = ctx.createConvolver(); convolver.normalize = false;
+  const hallGain = ctx.createGain(); sendBus.connect(convolver); convolver.connect(hallGain); hallGain.connect(liveSwitch);
+  hall = { convolver, gain: hallGain, level: cfg.hall_reverb, volDb: 0, solo: false, mute: false };
+  globals = { stereo_width: cfg.stereo_width, hall_reverb: cfg.hall_reverb, hall_rt60: cfg.hall_rt60, hall_er_width: cfg.hall_er_width, residual_db: cfg.residual_db };
+
+  for (const key of ['original', 'master']) {
+    const el = audioEl(key, `${base}/${key}?v=${job.renders}`);
+    const g = ctx.createGain(); ctx.createMediaElementSource(el).connect(g); g.connect(directSwitch); el._gain = g;
+  }
+  els.master.addEventListener('loadedmetadata', () => { $('seek').max = els.master.duration; updateTime(); });
+
+  const mono = job.report.mono_source !== false;
+  const addStrip = (key, label, stemCfg, hasSr) => {
+    const s = { key, cfg: stemCfg, gainDb: stemCfg.gain_db, pan: stemCfg.pan, enhance: stemCfg.enhance, solo: false, mute: !!stemCfg.mute, width: stemCfg.width, send: stemCfg.hall_send };
+    const sum = ctx.createGain();
+    s.dryGain = ctx.createGain(); ctx.createMediaElementSource(audioEl('dry:' + key, `${base}/dry?stem=${key}`)).connect(s.dryGain); s.dryGain.connect(sum);
+    if (hasSr) { s.wetGain = ctx.createGain(); ctx.createMediaElementSource(audioEl('sr:' + key, `${base}/sr?stem=${key}`)).connect(s.wetGain); s.wetGain.connect(sum); }
+    // mono-compatible widening preview: L = m + s, R = m - s with s a delayed, high-passed copy
+    const merger = ctx.createChannelMerger(2), split = ctx.createChannelSplitter(2);
+    sum.channelCountMode = 'explicit'; sum.channelCount = 2; sum.connect(split);
+    split.connect(merger, 0, 0); split.connect(merger, 1, 1);
+    if (mono) {
+      const toMono = ctx.createGain(); toMono.channelCount = 1; toMono.channelCountMode = 'explicit'; sum.connect(toMono);
+      const delay = ctx.createDelay(0.05); delay.delayTime.value = 0.0119;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220;
+      s.sideL = ctx.createGain(); s.sideR = ctx.createGain();
+      toMono.connect(delay); delay.connect(hp); hp.connect(s.sideL); hp.connect(s.sideR);
+      s.sideL.connect(merger, 0, 0); s.sideR.connect(merger, 0, 1);
+    }
+    s.vol = ctx.createGain(); s.panner = ctx.createStereoPanner(); s.sendGain = ctx.createGain();
+    s.direct = ctx.createGain();
+    merger.connect(s.vol); s.vol.connect(s.panner); s.panner.connect(s.direct); s.direct.connect(liveSwitch); s.panner.connect(s.sendGain); s.sendGain.connect(sendBus);
+    strips[key] = s;
+
+    const box = document.createElement('div'); box.className = 'strip';
+    const head = document.createElement('h3'); head.textContent = label;
+    const sm = document.createElement('span'); sm.className = 'sm';
+    const solo = Object.assign(document.createElement('button'), { textContent: 'S', className: 'solo', title: 'Solo' });
+    const mute = Object.assign(document.createElement('button'), { textContent: 'M', className: 'mute', title: 'Mute' });
+    solo.setAttribute('aria-pressed', 'false'); mute.setAttribute('aria-pressed', String(s.mute));
+    solo.setAttribute('aria-label', `Solo ${label}`); mute.setAttribute('aria-label', `Mute ${label}`);
+    solo.onclick = () => { s.solo = !s.solo; solo.setAttribute('aria-pressed', s.solo); applyMix(); };
+    mute.onclick = () => { s.mute = !s.mute; mute.setAttribute('aria-pressed', s.mute); applyMix(); markStale(); };
+    sm.append(solo, mute); head.append(sm); box.append(head);
+    slider(box, 'Volume', -24, 12, 0.5, s.gainDb, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB', v => { s.gainDb = v; applyMix(); });
+    slider(box, 'Pan', -1, 1, 0.01, s.pan, v => v === 0 ? 'C' : (v < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v) * 100) + '%', v => { s.pan = v; applyMix(); });
+    if (s.enhance !== null && hasSr) slider(box, 'AI enhance', 0, 1, 0.01, s.enhance, v => Math.round(v * 100) + '%', v => { s.enhance = v; applyMix(); });
+    else { const note = document.createElement('div'); note.className = 'hint'; note.style.marginTop = '8px'; note.textContent = s.enhance === null ? 'No AI enhancement for this stem' : 'AI enhancement was not run'; box.append(note); }
+    $('strips').append(box);
+  };
+  for (const [key, info] of Object.entries(job.stems)) addStrip(key, info.label, cfg.stems[key], info.has_sr);
+
+  // hall ambience strip
+  const box = document.createElement('div'); box.className = 'strip';
+  const head = document.createElement('h3'); head.textContent = 'Hall Ambience';
+  const sm = document.createElement('span'); sm.className = 'sm';
+  const solo = Object.assign(document.createElement('button'), { textContent: 'S', className: 'solo' }), mute = Object.assign(document.createElement('button'), { textContent: 'M', className: 'mute' });
+  solo.setAttribute('aria-pressed', 'false'); mute.setAttribute('aria-pressed', 'false'); solo.setAttribute('aria-label', 'Solo hall'); mute.setAttribute('aria-label', 'Mute hall');
+  solo.onclick = () => { hall.solo = !hall.solo; solo.setAttribute('aria-pressed', hall.solo); applyMix(); };
+  mute.onclick = () => { hall.mute = !hall.mute; mute.setAttribute('aria-pressed', hall.mute); applyMix(); markStale(); };
+  sm.append(solo, mute); head.append(sm); box.append(head);
+  slider(box, 'Wet level', 0, 0.35, 0.01, globals.hall_reverb, v => Math.round(v * 100) + '%', v => { globals.hall_reverb = v; applyMix(); });
+  slider(box, 'RT60', 0.8, 4, 0.1, globals.hall_rt60, v => v.toFixed(1) + ' s', v => { globals.hall_rt60 = v; loadIr(); });
+  slider(box, 'ER width', 0, 1, 0.05, globals.hall_er_width, v => Math.round(v * 100) + '%', v => { globals.hall_er_width = v; loadIr(); });
+  $('strips').append(box);
+
+  const g = $('globals');
+  slider(g, 'Stage width', 0, 1, 0.01, globals.stereo_width, v => Math.round(v * 100) + '%', v => { globals.stereo_width = v; applyMix(); });
+  slider(g, 'Residual', -60, 0, 1, Math.max(globals.residual_db, -60), v => v <= -60 ? 'off' : v + ' dB', v => { globals.residual_db = v <= -60 ? -120 : v; });
+
+  els._switches = { directSwitch, liveSwitch };
+  for (const el of Object.values(els)) if (el instanceof Audio) el.addEventListener('ended', () => { if (el === clock()) stopAll(true); });
+  loadIr(); applyMix(); setMode('master');
+}
+
+let irTimer = null;
+function loadIr() {
+  clearTimeout(irTimer);
+  irTimer = setTimeout(async () => {
+    const key = `${globals.hall_rt60}|${globals.hall_er_width}`;
+    if (key === irKey || !ctx) return;
+    irKey = key;
+    const res = await fetch(`/api/ir?rt60=${globals.hall_rt60}&er_width=${globals.hall_er_width}`);
+    if (res.ok && ctx) hall.convolver.buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+  }, 250);
+}
+
+function applyMix() {
+  if (!ctx) return;
+  // Soloing stems keeps their own hall send; soloing the hall keeps every send but mutes the direct sound.
+  const stripSolo = Object.values(strips).some(s => s.solo);
+  for (const s of Object.values(strips)) {
+    const direct = !s.mute && (stripSolo ? s.solo : !hall.solo);
+    const send = !s.mute && (stripSolo ? s.solo : true);
+    const e = s.wetGain ? (s.enhance ?? 0) : 0;
+    s.dryGain.gain.value = 1 - e; if (s.wetGain) s.wetGain.gain.value = e;
+    s.vol.gain.value = dbToGain(s.gainDb);
+    s.panner.pan.value = s.pan;
+    if (s.sideL) { const w = 0.85 * Math.min(1, s.width * globals.stereo_width); s.sideL.gain.value = w; s.sideR.gain.value = -w; }
+    s.direct.gain.value = direct ? 1 : 0;
+    s.sendGain.gain.value = send ? s.send : 0;
+  }
+  hall.gain.gain.value = hall.mute ? 0 : globals.hall_reverb;
+}
+
+function activeKeys() { return mode === 'live' ? Object.keys(els).filter(k => k.includes(':')) : [mode]; }
+function clock() { return els[activeKeys()[0]]; }
+function currentTime() { const c = clock(); return c ? c.currentTime : 0; }
+function seekAll(t) { for (const [k, el] of Object.entries(els)) if (el instanceof Audio) { try { el.currentTime = t; } catch (e) {} } updateTime(); }
+function setMode(next) {
+  const t = currentTime(), wasPlaying = playing;
+  if (wasPlaying) pauseAll();
+  mode = next;
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === mode)));
+  if (els._switches) { els._switches.directSwitch.gain.value = mode === 'live' ? 0 : 1; els._switches.liveSwitch.gain.value = mode === 'live' ? 1 : 0; }
+  // a louder version always sounds "better", so by default the original is raised to the master's level
+  const l = job.report?.loudness, lift = l && $('match').checked ? dbToGain(Math.max(0, Math.min(30, l.master_rms_db - l.original_rms_db))) : 1;
+  for (const key of ['original', 'master']) if (els[key]) els[key]._gain.gain.value = key === mode ? (key === 'original' ? lift : 1) : 0;
+  seekAll(t); if (wasPlaying) playAll();
+}
+async function playAll() {
+  if (!ctx) return; await ctx.resume();
+  const t = currentTime();
+  const keys = activeKeys();
+  for (const k of keys) { try { els[k].currentTime = t; } catch (e) {} }
+  await Promise.all(keys.map(k => els[k].play().catch(() => {})));
+  playing = true; $('play').textContent = 'Pause'; $('play').setAttribute('aria-label', 'Pause');
+}
+function pauseAll() { for (const el of Object.values(els)) if (el instanceof Audio) el.pause(); playing = false; $('play').textContent = 'Play'; $('play').setAttribute('aria-label', 'Play'); }
+function stopAll(rewind) { pauseAll(); if (rewind) seekAll(0); }
+function updateTime() {
+  const c = clock(); if (!c) return;
+  const d = els.master && isFinite(els.master.duration) ? els.master.duration : 0;
+  if (!seeking) $('seek').value = c.currentTime;
+  $('time').textContent = `${fmtTime(c.currentTime)} / ${fmtTime(d)}`;
+}
+let seeking = false;
+$('seek').addEventListener('input', () => { seeking = true; $('time').textContent = `${fmtTime(+$('seek').value)} / ${fmtTime(+$('seek').max)}`; });
+$('seek').addEventListener('change', () => { seeking = false; seekAll(+$('seek').value); });
+$('play').addEventListener('click', () => playing ? pauseAll() : playAll());
+$('match').addEventListener('change', () => setMode(mode));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.src)));
+setInterval(() => {
+  if (!playing) return;
+  updateTime();
+  if (mode === 'live') { const c = clock(); for (const k of activeKeys()) { const el = els[k]; if (el !== c && Math.abs(el.currentTime - c.currentTime) > 0.045) el.currentTime = c.currentTime; } }
+}, 250);
+
+// ---------- render / export / report ----------
+$('render').addEventListener('click', async () => {
+  const mixer = { ...globals, hall_reverb: hall.mute ? 0 : globals.hall_reverb, stems: {} };
+  for (const [key, s] of Object.entries(strips)) mixer.stems[key] = { gain_db: s.gainDb, pan: s.pan, mute: s.mute, ...(s.enhance !== null ? { enhance: s.enhance } : {}) };
+  $('render').disabled = true; $('renderStatus').textContent = 'Rendering…'; $('error').hidden = true;
+  try {
+    const res = await fetch(`/api/jobs/${job.id}/render`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mixer) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    job = { ...data, renders: job.renders }; poll();
+  } catch (err) { showError(err.message); $('render').disabled = false; $('renderStatus').textContent = ''; }
+});
+$('zip').addEventListener('click', () => { window.location.href = `/api/jobs/${job.id}/zip`; });
+
+function renderReport() {
+  const r = job.report || {}, rows = [];
+  if (r.source) rows.push(['Source', `${r.source.file} — ${r.source.sample_rate} Hz, ${r.source.channels} ch, ${fmtTime(r.source.duration)}${r.source.from_video ? ' (audio extracted from video)' : ''}`]);
+  if ('mono_source' in r) rows.push(['Stereo image', r.mono_source ? `Mono / dual-mono (L/R correlation ${r.stereo_correlation}) — stage rebuilt by the upmixer` : `Stereo (L/R correlation ${r.stereo_correlation}) — original image kept`]);
+  if (r.hum) rows.push(['Mains hum', r.hum.notched.length ? `${r.hum.fundamental} Hz — notched ${r.hum.notched.join(', ')} Hz` : 'None detected']);
+  if (r.denoise && r.denoise.reason) rows.push(['Hiss reduction', `Not applied — ${r.denoise.reason}`]);
+  if (r.denoise && r.denoise.engine !== 'off') { const l = r.denoise.deepfilternet_programme_loss_db; rows.push(['Hiss reduction', r.denoise.engine === 'spectral' ? `Spectral, limit ${r.denoise.limit_db} dB` + (l != null ? ` — DeepFilterNet 3 was bypassed because it would remove ${Math.round(-l)} dB of the music itself` : '') : `DeepFilterNet 3, limit ${r.denoise.limit_db} dB`]); }
+  if (r.warnings && r.warnings.length) rows.push(['Warnings', r.warnings.join(' ')]);
+  if (r.superres_skipped) rows.push(['AudioSR', `Skipped — the recording already reaches ${(r.bandwidth_hz / 1000).toFixed(1)} kHz, so there is nothing to restore`]);
+  else if (r.bandwidth_hz && r.cutoff_hz && Object.keys(r.cutoff_hz).length) rows.push(['AudioSR', `Recording reaches ${(r.bandwidth_hz / 1000).toFixed(1)} kHz; extended above that on ${Object.keys(r.cutoff_hz).map(k => job.stems[k]?.label || k).join(', ')}`]);
+  if (r.stem_rms_db) rows.push(['Stem levels (RMS)', Object.entries(r.stem_rms_db).map(([k, v]) => `${k} ${v} dB`).join(' · ')]);
+  if (r.master) rows.push(['Master', `Peak ${r.master.peak_db} dBFS · make-up ${r.master.gain_db} dB · mono fold-down ${r.stereo.mono_fold_down_db} dB · L/R correlation ${r.stereo.correlation}`]);
+  const dl = $('facts'); dl.innerHTML = '';
+  for (const [k, v] of rows) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+}
+</script>
+</body>
+</html>

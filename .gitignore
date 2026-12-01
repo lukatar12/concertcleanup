@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+models/
+output/
+jobs/
+.pytest_cache/
+*.egg-info/
+tests/data/
+.claude/
+*.part.flac
+*.part.mp3
